@@ -17,5 +17,6 @@
 /.gitignore             export-ignore
 /CLAUDE.md              export-ignore
 /CONTRIBUTING.md        export-ignore
+/SECURITY.md            export-ignore
 /.php-cs-fixer.cache    export-ignore
 /.php-cs-fixer.dist.php  export-ignore
