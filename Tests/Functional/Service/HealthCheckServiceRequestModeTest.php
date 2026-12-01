@@ -337,6 +337,38 @@ class HealthCheckServiceRequestModeTest extends FunctionalTestCase
     }
 
     /**
+     * A frontend request sets the global request only at the end of its middleware stack. Until then core code that
+     * looks at it (e.g. the storage permissions listener, which then calls getBackendUser()) must not find the backend
+     * request of the editor - $GLOBALS['BE_USER'] is null in the sub-request, so that ends in a TypeError, which would
+     * count as a server error and disable a healthy redirect.
+     */
+    public function testSubRequestDoesNotSeeTheBackendRequestInTheGlobal(): void
+    {
+        $originalRequest = new ServerRequest('https://example.com/typo3/record/edit', 'POST');
+        $GLOBALS['TYPO3_REQUEST'] = $originalRequest;
+        $this->insertRedirect('/old', '/gone');
+
+        $service = new class (
+            GeneralUtility::makeInstance(ExtensionConfiguration::class),
+            GeneralUtility::makeInstance(SiteFinder::class)
+        ) extends HealthCheckService {
+            public bool $globalWasSet = true;
+
+            protected function dispatchSubRequest(string $location): ResponseInterface
+            {
+                $this->globalWasSet = isset($GLOBALS['TYPO3_REQUEST']);
+
+                return new Response('php://temp', 404);
+            }
+        };
+
+        $service->runBulkCheck();
+
+        self::assertFalse($service->globalWasSet);
+        self::assertSame($originalRequest, $GLOBALS['TYPO3_REQUEST']);
+    }
+
+    /**
      * Runs the bulk check and reports whether the redirect ended up enabled ("healthy") or disabled ("broken").
      *
      * @return array{status: string}

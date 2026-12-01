@@ -3,6 +3,16 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+- `request` mode: the frontend sub-request of a check started while `$GLOBALS['TYPO3_REQUEST']` still held the backend
+  request of the editor, so core code that looks at the global request (for example the storage permissions listener,
+  which then calls `getBackendUser()`) took the backend path and failed with a `TypeError`, as the backend user is not
+  available in the sub-request. That counted as a server error and could disable a healthy redirect. The global request
+  is now removed for the duration of the sub-request, as in a normal frontend request, and restored afterwards. TYPO3
+  13.4 was not affected, as it sets the global request early in the frontend.
+
 ## [1.3.0] - 2026-10-28
 
 ### Added

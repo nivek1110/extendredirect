@@ -309,6 +309,12 @@ class HealthCheckService
         }
 
         try {
+            // A frontend request sets the global request only at the end of its middleware stack. Until then core
+            // code that looks at it (e.g. the storage permissions listener) must not find the backend request of the
+            // editor: it would take the backend path and fail, because BE_USER is null in the sub-request. The
+            // finally block puts the original back.
+            unset($GLOBALS['TYPO3_REQUEST']);
+
             return $this->dispatchSubRequest($location);
         } catch (\Throwable) {
             // A site that cannot render (e.g. no TypoScript: "No page configured for type=0") throws instead of
