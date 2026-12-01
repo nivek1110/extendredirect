@@ -23,8 +23,6 @@ use PhpParser\PhpVersion;
 use Symfony\Component\Finder\Finder;
 use TYPO3\CMS\Core\Core\ApplicationContext;
 use TYPO3\CMS\Core\Core\Environment;
-use TYPO3\CMS\Install\ExtensionScanner\Php\CodeStatistics;
-use TYPO3\CMS\Install\ExtensionScanner\Php\GeneratorClassesResolver;
 use TYPO3\CMS\Install\ExtensionScanner\Php\MatcherFactory;
 
 $options = getopt('', ['vendor::', 'path::', 'strict']);
@@ -113,9 +111,15 @@ foreach ($files as $path) {
     $traverser->addVisitor(new NameResolver());
     $statements = $traverser->traverse((array) $statements);
 
+    // Both visitors moved into the "Visitor" namespace between TYPO3 14.3.10 and 14.3.12; 13.4 still has the old one.
+    $visitorClass = static fn(string $name): string => class_exists('TYPO3\\CMS\\Install\\ExtensionScanner\\Php\\Visitor\\' . $name)
+        ? 'TYPO3\\CMS\\Install\\ExtensionScanner\\Php\\Visitor\\' . $name
+        : 'TYPO3\\CMS\\Install\\ExtensionScanner\\Php\\' . $name;
     $traverser = new NodeTraverser();
-    $traverser->addVisitor(new GeneratorClassesResolver());
-    $statistics = new CodeStatistics();
+    $generatorClassesResolver = $visitorClass('GeneratorClassesResolver');
+    $traverser->addVisitor(new $generatorClassesResolver());
+    $codeStatistics = $visitorClass('CodeStatistics');
+    $statistics = new $codeStatistics();
     $traverser->addVisitor($statistics);
     $matchers = (new MatcherFactory())->createAll($matcherConfigurations);
     foreach ($matchers as $matcher) {
